@@ -25,14 +25,14 @@ func ConnectionPool() (*pgxpool.Pool, error) {
 }
 
 func dbURL() string {
-	env := config.Get()
+	cfg := config.Get()
 
-	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
-		env.PostgresUser,
-		env.PostgresPassword,
-		env.PostgresHost,
-		env.PostgresPort,
-		env.PostgresDB,
+	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable&currentSchema=%s",
+		cfg.PostgresUser,
+		cfg.PostgresPassword,
+		cfg.PostgresHost,
+		cfg.PostgresPort,
+		cfg.PostgresDB,
+		cfg.PostgresSchema,
 	)
-
 }
