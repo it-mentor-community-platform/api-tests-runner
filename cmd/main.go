@@ -26,9 +26,9 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("POST /api/tests", handler.Create)
-	mux.HandleFunc("GET /api/tests/{id}", handler.FindByID)
-	mux.HandleFunc("GET /api/tests", handler.List)
+	mux.HandleFunc("POST /api/api-tests-runner/tests", handler.Create)
+	mux.HandleFunc("GET /api/api-tests-runner/tests/{id}", handler.FindByID)
+	mux.HandleFunc("GET /api/api-tests-runner/tests", handler.List)
 
 	logger.Info("Starting HTTP server", "address", Addr)
 
