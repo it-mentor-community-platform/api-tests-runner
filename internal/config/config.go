@@ -9,7 +9,7 @@ import (
 
 type Config struct {
 	RestAPIKey       string
-	PostgresUser     string
+	PostgresUsername string
 	PostgresPassword string
 	PostgresDB       string
 	PostgresHost     string
@@ -19,7 +19,7 @@ type Config struct {
 
 const RESTAPIKey = "REST_API_KEY"
 
-const PostgresUser = "POSTGRES_USER"
+const PostgresUsername = "POSTGRES_USERNAME"
 const PostgresPassword = "POSTGRES_PASSWORD"
 const PostgresDB = "POSTGRES_DB"
 const PostgresHost = "POSTGRES_HOST"
@@ -32,7 +32,7 @@ func init() {
 	logger.Info("Initialising configuration")
 
 	cfg.RestAPIKey = requireEnv(RESTAPIKey)
-	cfg.PostgresUser = requireEnv(PostgresUser)
+	cfg.PostgresUsername = requireEnv(PostgresUsername)
 	cfg.PostgresPassword = requireEnv(PostgresPassword)
 	cfg.PostgresDB = requireEnv(PostgresDB)
 	cfg.PostgresHost = requireEnv(PostgresHost)
