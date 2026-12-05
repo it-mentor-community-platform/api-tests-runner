@@ -2,36 +2,13 @@ package currencyexchange_test
 
 import (
 	"fmt"
-	"io"
 	"math"
 	"math/rand"
-	"net/http"
-	"net/http/httputil"
-	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/zhukovsd/roadmap-projects-api-test-runner/tests"
 )
-
-type dumps struct {
-	req  []byte
-	resp []byte
-}
-
-type checker struct {
-	t     *testing.T
-	dumps *dumps
-	err   error
-}
-
-var client = &http.Client{
-	Timeout: 30 * time.Second,
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
-}
 
 type Currency struct {
 	ID   int64  `json:"id"`
@@ -61,61 +38,18 @@ type Exchange struct {
 	ConvertedAmount float64  `json:"convertedAmount"`
 }
 
-func doRequest(t *testing.T, method, path string, form *url.Values) (*http.Response, *dumps, error) {
-	t.Helper()
-	if *dryRun {
-		return &http.Response{StatusCode: http.StatusTeapot, Header: http.Header{}, Body: http.NoBody}, nil, nil
-	}
-	if !deployAvailable {
-		return nil, nil, fmt.Errorf("деплой недоступен: %s", *baseURL)
-	}
-	var body io.Reader = nil
-	if form != nil {
-		body = strings.NewReader(form.Encode())
-	}
-	req, err := http.NewRequestWithContext(t.Context(), method, *baseURL+path, body)
-	if err != nil {
-		return nil, nil, fmt.Errorf("ошибка при создании запроса: %s", err)
-	}
-	if form != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	}
-
-	reqDump, _ := httputil.DumpRequestOut(req, true)
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, &dumps{req: reqDump}, fmt.Errorf("ошибка при отправке запроса: %s", err)
-	}
-
-	respDump, _ := httputil.DumpResponse(resp, true)
-
-	return resp, &dumps{req: reqDump, resp: respDump}, nil
+var mockCurrency = Currency{
+	ID:   666,
+	Name: "Xenomorphic Denomination of Debt",
+	Code: "XDD",
+	Sign: "ᗢ",
 }
 
-func (c *checker) assert(name string, desc string, fn func(t *testing.T)) {
-	c.t.Helper()
-
-	c.t.Run(name, func(t *testing.T) {
-		t.Attr(tests.TestDescriptionAttr, desc)
-
-		if c.dumps != nil {
-			t.Log(tests.TestRequestStartMarker)
-			t.Log(string(c.dumps.req))
-			t.Log(tests.TestRequestEndMarker)
-
-			t.Log(tests.TestResponseStartMarker)
-			t.Log(string(c.dumps.resp))
-			t.Log(tests.TestResponseEndMarker)
-		}
-		if c.err != nil {
-			t.Skip(c.err)
-		}
-		if *dryRun || !deployAvailable {
-			t.SkipNow()
-		}
-		fn(t)
-	})
+var mockExchangeRate = ExchangeRate{
+	ID:             100,
+	BaseCurrency:   mockCurrency,
+	TargetCurrency: mockCurrency,
+	Rate:           3.22,
 }
 
 func findUnusedCurrency() (Currency, error) {
@@ -165,6 +99,9 @@ uniqueCurrencies:
 }
 
 func findOrGenerateUnusedCurrency() Currency {
+	if tests.IsDryRun() {
+		return mockCurrency
+	}
 	c, err := findUnusedCurrency()
 	if err != nil {
 		return generateRandomCurrency()
@@ -173,18 +110,18 @@ func findOrGenerateUnusedCurrency() Currency {
 }
 
 func findUsedCurrency() (Currency, error) {
+	if tests.IsDryRun() {
+		return mockCurrency, nil
+	}
 	if len(apiCurrencies) == 0 {
-		if *dryRun {
-			return Currency{}, nil
-		}
 		return Currency{}, fmt.Errorf("no used currencies found")
 	}
 	return apiCurrencies[0], nil
 }
 
 func findUnusedExchangeRate() (ExchangeRate, error) {
-	if *dryRun {
-		return ExchangeRate{}, nil
+	if tests.IsDryRun() {
+		return mockExchangeRate, nil
 	}
 
 	existingRates := make(map[string]ExchangeRate)
@@ -209,8 +146,8 @@ func findUnusedExchangeRate() (ExchangeRate, error) {
 
 func findUsedExchangeRate() (ExchangeRate, error) {
 	if len(apiExchangeRates) == 0 {
-		if *dryRun {
-			return ExchangeRate{322, Currency{}, Currency{}, 0.333333}, nil
+		if tests.IsDryRun() {
+			return mockExchangeRate, nil
 		}
 		return ExchangeRate{}, fmt.Errorf("no used exchange rates found")
 	}
@@ -227,8 +164,8 @@ func findDirectExchangeRate() (ExchangeRate, error) {
 
 func findInverseExchangeRate() (ExchangeRate, error) {
 	if len(apiExchangeRates) == 0 {
-		if *dryRun {
-			return ExchangeRate{322, Currency{}, Currency{}, 0.333333}, nil
+		if tests.IsDryRun() {
+			return mockExchangeRate, nil
 		}
 		return ExchangeRate{}, fmt.Errorf("no inverse exchange rates found")
 	}
@@ -254,8 +191,8 @@ func findInverseExchangeRate() (ExchangeRate, error) {
 
 func findUSDCrossExchangeRate() (ExchangeRate, error) {
 	if len(apiExchangeRates) == 0 {
-		if *dryRun {
-			return ExchangeRate{322, Currency{}, Currency{}, 0.333333}, nil
+		if tests.IsDryRun() {
+			return mockExchangeRate, nil
 		}
 		return ExchangeRate{}, fmt.Errorf("no cross exchange rates found")
 	}

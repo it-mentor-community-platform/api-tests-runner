@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/zhukovsd/roadmap-projects-api-test-runner/tests"
 )
 
 func getExchange(t *testing.T) {
@@ -62,8 +64,14 @@ func getExchangeSuccess(t *testing.T) {
 			if err != nil {
 				err = fmt.Errorf("Не удалось найти обменный курс подходящий для обмена в API: %w", err)
 			}
-
-			path := "/exchange"
+			var (
+				path      = "/exchange"
+				resp      *http.Response
+				c         = tests.NewChecker(t)
+				bodyBytes []byte
+				body      any
+				decodeErr error
+			)
 			if err == nil {
 				urlParams := url.Values{
 					"from":   {reqExchangeRate.BaseCurrency.Code},
@@ -71,26 +79,17 @@ func getExchangeSuccess(t *testing.T) {
 					"amount": {strconv.FormatFloat(tc.amount, 'f', 2, 64)},
 				}
 				path += "?" + urlParams.Encode()
+				resp, c = tests.DoRequest(t, http.MethodGet, path, nil)
 			}
-
-			var (
-				resp  *http.Response
-				dumps *dumps
-			)
-			if err == nil {
-				resp, dumps, err = doRequest(t, http.MethodGet, path, nil)
+			if err != nil {
+				c.SetErr(err)
 			}
-
-			var (
-				bodyBytes []byte
-				body      any
-				decodeErr error
-			)
-			if err == nil {
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				b, err := io.ReadAll(resp.Body)
+				bodyBytes = b
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
@@ -98,33 +97,31 @@ func getExchangeSuccess(t *testing.T) {
 
 			descPrefix := fmt.Sprintf("GET %s : %s => ", path, tc.desc)
 
-			c := &checker{t, dumps, err}
-
-			c.assert("status code is 200", descPrefix+"HTTP статус код 200", func(t *testing.T) {
+			c.Assert("status code is 200", descPrefix+"HTTP статус код 200", func(t *testing.T) {
 				if resp.StatusCode != http.StatusOK {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusOK, resp.StatusCode)
 				}
 			})
-			c.assert("no redirects", descPrefix+"HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
+			c.Assert("no redirects", descPrefix+"HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
 				if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 					t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 				}
 			})
-			c.assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+			c.Assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
 				}
 			})
 
-			c.assert("response is valid json", descPrefix+"Тело ответа парсится в JSON без ошибок", func(t *testing.T) {
+			c.Assert("response is valid json", descPrefix+"Тело ответа парсится в JSON без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Errorf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
 			})
 
 			exchangeObject, isObject := body.(map[string]any)
-			c.assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+			c.Assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -134,7 +131,7 @@ func getExchangeSuccess(t *testing.T) {
 			})
 
 			var exchangeInvalidErr error
-			c.assert("object fields are valid", descPrefix+"JSON Объект содержит baseCurrency, targetCurrency, rate, amount, convertedAmount поля", func(t *testing.T) {
+			c.Assert("object fields are valid", descPrefix+"JSON Объект содержит baseCurrency, targetCurrency, rate, amount, convertedAmount поля", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -149,7 +146,7 @@ func getExchangeSuccess(t *testing.T) {
 			})
 
 			var respExchange Exchange
-			c.assert("response body matches expected schema", descPrefix+"JSON тело ответа соответствует схеме в ТЗ", func(t *testing.T) {
+			c.Assert("response body matches expected schema", descPrefix+"JSON тело ответа соответствует схеме в ТЗ", func(t *testing.T) {
 				if exchangeInvalidErr != nil {
 					t.Skip(exchangeInvalidErr)
 				}
@@ -162,7 +159,7 @@ func getExchangeSuccess(t *testing.T) {
 			})
 
 			var roundingErr error
-			c.assert("converted amount is rounded", descPrefix+"Результат конвертации корректно округлен", func(t *testing.T) {
+			c.Assert("converted amount is rounded", descPrefix+"Результат конвертации корректно округлен", func(t *testing.T) {
 				if exchangeInvalidErr != nil {
 					t.Skip(exchangeInvalidErr)
 				}
@@ -179,7 +176,7 @@ func getExchangeSuccess(t *testing.T) {
 			})
 
 			var exchangeRateErr error
-			c.assert("matches requested exchange rate", descPrefix+"Возвращенный обменный курс соответствует запрошенному курсу", func(t *testing.T) {
+			c.Assert("matches requested exchange rate", descPrefix+"Возвращенный обменный курс соответствует запрошенному курсу", func(t *testing.T) {
 				if exchangeInvalidErr != nil {
 					t.Skip(exchangeInvalidErr)
 				}
@@ -198,7 +195,7 @@ func getExchangeSuccess(t *testing.T) {
 				}
 			})
 
-			c.assert("conversion is correct", descPrefix+"Конвертация математически корректна", func(t *testing.T) {
+			c.Assert("conversion is correct", descPrefix+"Конвертация математически корректна", func(t *testing.T) {
 				if exchangeInvalidErr != nil {
 					t.Skip(exchangeInvalidErr)
 				}
@@ -330,35 +327,32 @@ func getExchangeBadRequest(t *testing.T) {
 
 			path := "/exchange?" + tc.params.Encode()
 
-			resp, dumps, err := doRequest(t, http.MethodGet, path, nil)
+			resp, c := tests.DoRequest(t, http.MethodGet, path, nil)
 
 			var (
-				bodyBytes []byte
 				body      any
 				decodeErr error
 			)
 
-			if err == nil {
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
 			descPrefix := fmt.Sprintf("GET %s : %s => ", path, tc.desc)
 
-			c.assert("status code is 400", descPrefix+"HTTP статус код 400", func(t *testing.T) {
+			c.Assert("status code is 400", descPrefix+"HTTP статус код 400", func(t *testing.T) {
 				if resp.StatusCode != http.StatusBadRequest {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusBadRequest, resp.StatusCode)
 				}
 			})
 
-			c.assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+			c.Assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -366,7 +360,7 @@ func getExchangeBadRequest(t *testing.T) {
 			})
 
 			errorObject, isObject := body.(map[string]any)
-			c.assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+			c.Assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -375,7 +369,7 @@ func getExchangeBadRequest(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
+			c.Assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -442,44 +436,38 @@ func getExchangeNotFound(t *testing.T) {
 			t.Parallel()
 
 			var (
-				resp  *http.Response
-				dumps *dumps
-				err   = tc.err
-			)
-
-			path := "/exchange?" + tc.params.Encode()
-
-			if err == nil {
-				resp, dumps, err = doRequest(t, http.MethodGet, path, nil)
-			}
-
-			var (
-				bodyBytes []byte
+				resp      *http.Response
+				c         = tests.NewChecker(t)
+				err       = tc.err
+				path      = "/exchange?" + tc.params.Encode()
 				body      any
 				decodeErr error
 			)
-
 			if err == nil {
+				resp, c = tests.DoRequest(t, http.MethodGet, path, nil)
+			}
+			if err != nil {
+				c.SetErr(err)
+			}
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
 			descPrefix := fmt.Sprintf("GET %s : %s => ", path, tc.desc)
 
-			c.assert("status code is 404", descPrefix+"HTTP статус код 404", func(t *testing.T) {
+			c.Assert("status code is 404", descPrefix+"HTTP статус код 404", func(t *testing.T) {
 				if resp.StatusCode != http.StatusNotFound {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusNotFound, resp.StatusCode)
 				}
 			})
 
-			c.assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+			c.Assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -488,7 +476,7 @@ func getExchangeNotFound(t *testing.T) {
 
 			errorObject, isObject := body.(map[string]any)
 
-			c.assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+			c.Assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -497,7 +485,7 @@ func getExchangeNotFound(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
+			c.Assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}

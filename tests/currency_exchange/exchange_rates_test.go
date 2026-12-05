@@ -12,52 +12,54 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/zhukovsd/roadmap-projects-api-test-runner/tests"
 )
 
 func getExchangeRates(t *testing.T) {
-	resp, dumps, err := doRequest(t, http.MethodGet, "/exchangeRates", nil)
+	resp, c := tests.DoRequest(t, http.MethodGet, "/exchangeRates", nil)
 
-	var bodyBytes []byte
-	var body any
-	var decodeErr error
-
-	if err == nil {
+	var (
+		bodyBytes []byte
+		body      any
+		decodeErr error
+	)
+	if !c.HasErr() {
 		defer resp.Body.Close()
-		bodyBytes, err = io.ReadAll(resp.Body)
+		b, err := io.ReadAll(resp.Body)
+		bodyBytes = b
 		if err != nil {
-			err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+			c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 		} else {
 			decodeErr = json.Unmarshal(bodyBytes, &body)
 		}
 	}
 
-	c := &checker{t, dumps, err}
-
-	c.assert("status code is 200", "GET /exchangeRates => HTTP статус код 200", func(t *testing.T) {
+	c.Assert("status code is 200", "GET /exchangeRates => HTTP статус код 200", func(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("Ожидался статус код %d, получен %d", http.StatusOK, resp.StatusCode)
 		}
 	})
-	c.assert("no redirects", "GET /exchangeRates => HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
+	c.Assert("no redirects", "GET /exchangeRates => HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 		}
 	})
-	c.assert("content type is json", "GET /exchangeRates => HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+	c.Assert("content type is json", "GET /exchangeRates => HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 		contentType := resp.Header.Get("Content-Type")
 		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
 		}
 	})
 
-	c.assert("response is valid json", "GET /exchangeRates => Тело ответа парсится в JSON без ошибок", func(t *testing.T) {
+	c.Assert("response is valid json", "GET /exchangeRates => Тело ответа парсится в JSON без ошибок", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Errorf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
 	})
 
 	exchangeRates, isArray := body.([]any)
-	c.assert("response is json array", "GET /exchangeRates => Тело ответа JSON массив", func(t *testing.T) {
+	c.Assert("response is json array", "GET /exchangeRates => Тело ответа JSON массив", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -66,7 +68,7 @@ func getExchangeRates(t *testing.T) {
 		}
 	})
 
-	c.assert("response array elements are valid", "GET /exchangeRates => Объект JSON массива содержит id, baseCurrency, targetCurrency, rate поля", func(t *testing.T) {
+	c.Assert("response array elements are valid", "GET /exchangeRates => Объект JSON массива содержит id, baseCurrency, targetCurrency, rate поля", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -84,7 +86,7 @@ func getExchangeRates(t *testing.T) {
 		}
 	})
 
-	c.assert("response body matches expected schema", "GET /exchangeRates => JSON тело ответа соответствует схеме в ТЗ", func(t *testing.T) {
+	c.Assert("response body matches expected schema", "GET /exchangeRates => JSON тело ответа соответствует схеме в ТЗ", func(t *testing.T) {
 		decoder := json.NewDecoder(bytes.NewReader(bodyBytes))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&apiExchangeRates); err != nil {
@@ -104,50 +106,46 @@ func getExchangeRateSuccess(t *testing.T) {
 	if err != nil {
 		err = fmt.Errorf("Не удалось найти обменный курс, существующий в API: %w", err)
 	}
-
-	base, target := "{base}", "{target}"
+	var (
+		base, target = "{base}", "{target}"
+		resp         *http.Response
+		c            = tests.NewChecker(t)
+		bodyBytes    []byte
+		body         any
+		decodeErr    error
+	)
 	if err == nil {
 		base = reqExchangeRate.BaseCurrency.Code
 		target = reqExchangeRate.TargetCurrency.Code
 	}
 	injectCodes := strings.NewReplacer("{base}", base, "{target}", target).Replace
-
-	var (
-		resp  *http.Response
-		dumps *dumps
-	)
 	if err == nil {
-		resp, dumps, err = doRequest(t, http.MethodGet, injectCodes("/exchangeRate/{base}{target}"), nil)
+		resp, c = tests.DoRequest(t, http.MethodGet, injectCodes("/exchangeRate/{base}{target}"), nil)
 	}
-
-	var (
-		bodyBytes []byte
-		body      any
-		decodeErr error
-	)
-	if err == nil {
+	if err != nil {
+		c.SetErr(err)
+	}
+	if !c.HasErr() {
 		defer resp.Body.Close()
 		bodyBytes, err = io.ReadAll(resp.Body)
 		if err != nil {
-			err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+			c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 		} else {
 			decodeErr = json.Unmarshal(bodyBytes, &body)
 		}
 	}
 
-	c := &checker{t, dumps, err}
-
-	c.assert("status code is 200", injectCodes("GET /exchangeRate/{base}{target} => HTTP статус код 200"), func(t *testing.T) {
+	c.Assert("status code is 200", injectCodes("GET /exchangeRate/{base}{target} => HTTP статус код 200"), func(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("Ожидался статус код %d, получен %d", http.StatusOK, resp.StatusCode)
 		}
 	})
-	c.assert("no redirects", injectCodes("GET /exchangeRate/{base}{target} => HTTP статус код не в диапазоне 300-399 (редиректы)"), func(t *testing.T) {
+	c.Assert("no redirects", injectCodes("GET /exchangeRate/{base}{target} => HTTP статус код не в диапазоне 300-399 (редиректы)"), func(t *testing.T) {
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 		}
 	})
-	c.assert("content type is json", injectCodes("GET /exchangeRate/{base}{target} => HTTP заголовок Content-Type начинается с application/json"), func(t *testing.T) {
+	c.Assert("content type is json", injectCodes("GET /exchangeRate/{base}{target} => HTTP заголовок Content-Type начинается с application/json"), func(t *testing.T) {
 		contentType := resp.Header.Get("Content-Type")
 		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -155,7 +153,7 @@ func getExchangeRateSuccess(t *testing.T) {
 	})
 
 	exchangeRateObject, isObject := body.(map[string]any)
-	c.assert("response is json", injectCodes("GET /exchangeRate/{base}{target} => Тело ответа парсится в JSON объект без ошибок"), func(t *testing.T) {
+	c.Assert("response is json", injectCodes("GET /exchangeRate/{base}{target} => Тело ответа парсится в JSON объект без ошибок"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -164,7 +162,7 @@ func getExchangeRateSuccess(t *testing.T) {
 		}
 	})
 
-	c.assert("object fields are valid", injectCodes("GET /exchangeRate/{base}{target} => JSON Объект содержит id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
+	c.Assert("object fields are valid", injectCodes("GET /exchangeRate/{base}{target} => JSON Объект содержит id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -179,7 +177,7 @@ func getExchangeRateSuccess(t *testing.T) {
 
 	var respExchangeRate ExchangeRate
 	var exchangeRateDecodeErr error
-	c.assert("response body matches expected schema", injectCodes("GET /exchangeRate/{base}{target} => JSON тело ответа соответствует схеме в ТЗ"), func(t *testing.T) {
+	c.Assert("response body matches expected schema", injectCodes("GET /exchangeRate/{base}{target} => JSON тело ответа соответствует схеме в ТЗ"), func(t *testing.T) {
 		decoder := json.NewDecoder(bytes.NewBuffer(bodyBytes))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&respExchangeRate); err != nil {
@@ -188,7 +186,7 @@ func getExchangeRateSuccess(t *testing.T) {
 		}
 	})
 
-	c.assert("response echoes requested exchange rate", injectCodes("GET /exchangeRate/{base}{target} => JSON объект содержит ожидаемые id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
+	c.Assert("response echoes requested exchange rate", injectCodes("GET /exchangeRate/{base}{target} => JSON объект содержит ожидаемые id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -210,50 +208,45 @@ func getExchangeRateNotFound(t *testing.T) {
 	if err != nil {
 		err = fmt.Errorf("Не удалось найти обменный курс, несуществующий в API: %w", err)
 	}
-
-	base, target := "{base}", "{target}"
+	var (
+		base, target = "{base}", "{target}"
+		resp         *http.Response
+		c            = tests.NewChecker(t)
+		body         any
+		decodeErr    error
+	)
 	if err == nil {
 		base = reqExchangeRate.BaseCurrency.Code
 		target = reqExchangeRate.TargetCurrency.Code
 	}
 	injectCodes := strings.NewReplacer("{base}", base, "{target}", target).Replace
-
-	var (
-		resp  *http.Response
-		dumps *dumps
-	)
 	if err == nil {
-		resp, dumps, err = doRequest(t, http.MethodGet, injectCodes("/exchangeRate/{base}{target}"), nil)
+		resp, c = tests.DoRequest(t, http.MethodGet, injectCodes("/exchangeRate/{base}{target}"), nil)
 	}
-
-	var (
-		bodyBytes []byte
-		body      any
-		decodeErr error
-	)
-	if err == nil {
+	if err != nil {
+		c.SetErr(err)
+	}
+	if !c.HasErr() {
 		defer resp.Body.Close()
-		bodyBytes, err = io.ReadAll(resp.Body)
+		bodyBytes, err := io.ReadAll(resp.Body)
 		if err != nil {
-			err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+			c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 		} else {
 			decodeErr = json.Unmarshal(bodyBytes, &body)
 		}
 	}
 
-	c := &checker{t, dumps, err}
-
-	c.assert("status code is 404", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => HTTP статус код 404"), func(t *testing.T) {
+	c.Assert("status code is 404", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => HTTP статус код 404"), func(t *testing.T) {
 		if resp.StatusCode != http.StatusNotFound {
 			t.Errorf("Ожидался статус код %d, получен %d", http.StatusNotFound, resp.StatusCode)
 		}
 	})
-	c.assert("no redirects", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => HTTP статус код не в диапазоне 300-399 (редиректы)"), func(t *testing.T) {
+	c.Assert("no redirects", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => HTTP статус код не в диапазоне 300-399 (редиректы)"), func(t *testing.T) {
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 		}
 	})
-	c.assert("content type is json", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => HTTP заголовок Content-Type начинается с application/json"), func(t *testing.T) {
+	c.Assert("content type is json", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => HTTP заголовок Content-Type начинается с application/json"), func(t *testing.T) {
 		contentType := resp.Header.Get("Content-Type")
 		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -261,7 +254,7 @@ func getExchangeRateNotFound(t *testing.T) {
 	})
 
 	error, isObject := body.(map[string]any)
-	c.assert("response is json", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => Тело ответа парсится в JSON объект без ошибок"), func(t *testing.T) {
+	c.Assert("response is json", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => Тело ответа парсится в JSON объект без ошибок"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -270,7 +263,7 @@ func getExchangeRateNotFound(t *testing.T) {
 		}
 	})
 
-	c.assert("response contains field message", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => JSON объект содержит поле message"), func(t *testing.T) {
+	c.Assert("response contains field message", injectCodes("GET /exchangeRate/{base}{target} : несуществующий курс => JSON объект содержит поле message"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -409,37 +402,36 @@ func getExchangeRateBadRequest(t *testing.T) {
 				"{target}", tc.target,
 			).Replace
 
-			resp, dumps, err := doRequest(
+			resp, c := tests.DoRequest(
 				t,
 				http.MethodGet,
 				injectCodes("/exchangeRate/{base}{target}"),
 				nil,
 			)
 
-			var bodyBytes []byte
-			var body any
-			var decodeErr error
+			var (
+				body      any
+				decodeErr error
+			)
 
-			if err == nil {
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
 			descPrefix := fmt.Sprintf(injectCodes("GET /exchangeRate/{base}{target} : %s => "), tc.desc)
 
-			c.assert("status code is 400", descPrefix+"HTTP статус код 400", func(t *testing.T) {
+			c.Assert("status code is 400", descPrefix+"HTTP статус код 400", func(t *testing.T) {
 				if resp.StatusCode != http.StatusBadRequest {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusBadRequest, resp.StatusCode)
 				}
 			})
-			c.assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+			c.Assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -447,7 +439,7 @@ func getExchangeRateBadRequest(t *testing.T) {
 			})
 
 			error, isObject := body.(map[string]any)
-			c.assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+			c.Assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -456,7 +448,7 @@ func getExchangeRateBadRequest(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
+			c.Assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -484,50 +476,45 @@ func postExchangeRatesSuccess(t *testing.T) {
 	if err != nil {
 		err = fmt.Errorf("Не удалось найти обменный курс, несуществующий в API: %w", err)
 	}
-	reqRate := 0.5
-	form := url.Values{}
-	if err == nil {
-		form.Set("baseCurrencyCode", reqExchangeRate.BaseCurrency.Code)
-		form.Set("targetCurrencyCode", reqExchangeRate.TargetCurrency.Code)
-		form.Set("rate", strconv.FormatFloat(reqRate, 'f', 2, 64))
-	}
-
 	var (
-		resp  *http.Response
-		dumps *dumps
-	)
-	if err == nil {
-		resp, dumps, err = doRequest(t, http.MethodPost, "/exchangeRates", &form)
-	}
-
-	var (
+		reqRate   = 0.5
+		resp      *http.Response
+		c         = tests.NewChecker(t)
 		bodyBytes []byte
 		body      any
 		decodeErr error
 	)
 	if err == nil {
+		resp, c = tests.DoRequest(t, http.MethodPost, "/exchangeRates", &url.Values{
+			"baseCurrencyCode":   {reqExchangeRate.BaseCurrency.Code},
+			"targetCurrencyCode": {reqExchangeRate.TargetCurrency.Code},
+			"rate":               {strconv.FormatFloat(reqRate, 'f', 2, 64)},
+		})
+	}
+	if err != nil {
+		c.SetErr(err)
+	}
+	if !c.HasErr() {
 		defer resp.Body.Close()
 		bodyBytes, err = io.ReadAll(resp.Body)
 		if err != nil {
-			err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+			c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 		} else {
 			decodeErr = json.Unmarshal(bodyBytes, &body)
 		}
 	}
 
-	c := &checker{t, dumps, err}
-
-	c.assert("status code is 201", "POST /exchangeRates => HTTP статус код 201", func(t *testing.T) {
+	c.Assert("status code is 201", "POST /exchangeRates => HTTP статус код 201", func(t *testing.T) {
 		if resp.StatusCode != http.StatusCreated {
 			t.Errorf("Ожидался статус код %d, получен %d", http.StatusCreated, resp.StatusCode)
 		}
 	})
-	c.assert("no redirects", "POST /exchangeRates => HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
+	c.Assert("no redirects", "POST /exchangeRates => HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 		}
 	})
-	c.assert("content type is json", "POST /exchangeRates => HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+	c.Assert("content type is json", "POST /exchangeRates => HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 		contentType := resp.Header.Get("Content-Type")
 		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -535,7 +522,7 @@ func postExchangeRatesSuccess(t *testing.T) {
 	})
 
 	exchangeRateObject, isObject := body.(map[string]any)
-	c.assert("response is json", "POST /exchangeRates => Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+	c.Assert("response is json", "POST /exchangeRates => Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -544,7 +531,7 @@ func postExchangeRatesSuccess(t *testing.T) {
 		}
 	})
 
-	c.assert("object fields are valid", "POST /exchangeRates => JSON Объект содержит id, baseCurrency, targetCurrency, rate поля", func(t *testing.T) {
+	c.Assert("object fields are valid", "POST /exchangeRates => JSON Объект содержит id, baseCurrency, targetCurrency, rate поля", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -559,7 +546,7 @@ func postExchangeRatesSuccess(t *testing.T) {
 
 	var respExchangeRate ExchangeRate
 	var exchangeRateDecodeErr error
-	c.assert("response body matches expected schema", "POST /exchangeRates => JSON тело ответа соответствует схеме в ТЗ", func(t *testing.T) {
+	c.Assert("response body matches expected schema", "POST /exchangeRates => JSON тело ответа соответствует схеме в ТЗ", func(t *testing.T) {
 		decoder := json.NewDecoder(bytes.NewBuffer(bodyBytes))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&respExchangeRate); err != nil {
@@ -568,7 +555,7 @@ func postExchangeRatesSuccess(t *testing.T) {
 		}
 	})
 
-	c.assert("response echoes requested exchange rate", "POST /exchangeRates => JSON объект содержит ожидаемые id, baseCurrency, targetCurrency, rate поля", func(t *testing.T) {
+	c.Assert("response echoes requested exchange rate", "POST /exchangeRates => JSON объект содержит ожидаемые id, baseCurrency, targetCurrency, rate поля", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -598,50 +585,43 @@ func postExchangeRatesConflict(t *testing.T) {
 	if err != nil {
 		err = fmt.Errorf("Не удалось найти обменный курс, вызывающий конфликт: %w", err)
 	}
-
-	form := url.Values{}
-	if err == nil {
-		form.Set("baseCurrencyCode", reqExchangeRate.BaseCurrency.Code)
-		form.Set("targetCurrencyCode", reqExchangeRate.TargetCurrency.Code)
-		form.Set("rate", strconv.FormatFloat(reqExchangeRate.Rate, 'f', 2, 64))
-	}
-
 	var (
-		resp  *http.Response
-		dumps *dumps
-	)
-	if err == nil {
-		resp, dumps, err = doRequest(t, http.MethodPost, "/exchangeRates", &form)
-	}
-
-	var (
-		bodyBytes []byte
+		resp      *http.Response
+		c         = tests.NewChecker(t)
 		body      any
 		decodeErr error
 	)
 	if err == nil {
+		resp, c = tests.DoRequest(t, http.MethodPost, "/exchangeRates", &url.Values{
+			"baseCurrencyCode":   {reqExchangeRate.BaseCurrency.Code},
+			"targetCurrencyCode": {reqExchangeRate.TargetCurrency.Code},
+			"rate":               {strconv.FormatFloat(reqExchangeRate.Rate, 'f', 2, 64)},
+		})
+	}
+	if err != nil {
+		c.SetErr(err)
+	}
+	if !c.HasErr() {
 		defer resp.Body.Close()
-		bodyBytes, err = io.ReadAll(resp.Body)
+		bodyBytes, err := io.ReadAll(resp.Body)
 		if err != nil {
-			err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+			c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 		} else {
 			decodeErr = json.Unmarshal(bodyBytes, &body)
 		}
 	}
 
-	c := &checker{t, dumps, err}
-
-	c.assert("status code is 409", "POST /exchangeRates : существующий обменный курс => HTTP статус код 409", func(t *testing.T) {
+	c.Assert("status code is 409", "POST /exchangeRates : существующий обменный курс => HTTP статус код 409", func(t *testing.T) {
 		if resp.StatusCode != http.StatusConflict {
 			t.Errorf("Ожидался статус код %d, получен %d", http.StatusConflict, resp.StatusCode)
 		}
 	})
-	c.assert("no redirects", "POST /exchangeRates : существующий обменный курс => HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
+	c.Assert("no redirects", "POST /exchangeRates : существующий обменный курс => HTTP статус код не в диапазоне 300-399 (редиректы)", func(t *testing.T) {
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 		}
 	})
-	c.assert("content type is json", "POST /exchangeRates : существующий обменный курс => HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+	c.Assert("content type is json", "POST /exchangeRates : существующий обменный курс => HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 		contentType := resp.Header.Get("Content-Type")
 		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -649,7 +629,7 @@ func postExchangeRatesConflict(t *testing.T) {
 	})
 
 	error, isObject := body.(map[string]any)
-	c.assert("response is json", "POST /exchangeRates : существующий обменный курс => Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+	c.Assert("response is json", "POST /exchangeRates : существующий обменный курс => Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -658,7 +638,7 @@ func postExchangeRatesConflict(t *testing.T) {
 		}
 	})
 
-	c.assert("response contains field message", "POST /exchangeRates : существующий обменный курс => JSON объект содержит поле message", func(t *testing.T) {
+	c.Assert("response contains field message", "POST /exchangeRates : существующий обменный курс => JSON объект содержит поле message", func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -764,30 +744,28 @@ func postExchangeRatesBadRequest(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			resp, dumps, err := doRequest(t, http.MethodPost, "/exchangeRates", &tc.form)
+			resp, c := tests.DoRequest(t, http.MethodPost, "/exchangeRates", &tc.form)
 
-			var bodyBytes []byte
-			var body any
-			var decodeErr error
-
-			if err == nil {
+			var (
+				body      any
+				decodeErr error
+			)
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
-			c.assert("status code is 400", fmt.Sprintf("POST /exchangeRates : %s => HTTP статус код 400", tc.desc), func(t *testing.T) {
+			c.Assert("status code is 400", fmt.Sprintf("POST /exchangeRates : %s => HTTP статус код 400", tc.desc), func(t *testing.T) {
 				if resp.StatusCode != http.StatusBadRequest {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusBadRequest, resp.StatusCode)
 				}
 			})
-			c.assert("content type is json", fmt.Sprintf("POST /exchangeRates : %s => HTTP заголовок Content-Type начинается с application/json", tc.desc), func(t *testing.T) {
+			c.Assert("content type is json", fmt.Sprintf("POST /exchangeRates : %s => HTTP заголовок Content-Type начинается с application/json", tc.desc), func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -795,7 +773,7 @@ func postExchangeRatesBadRequest(t *testing.T) {
 			})
 
 			error, isObject := body.(map[string]any)
-			c.assert("response is json", fmt.Sprintf("POST /exchangeRates : %s => Тело ответа парсится в JSON объект без ошибок", tc.desc), func(t *testing.T) {
+			c.Assert("response is json", fmt.Sprintf("POST /exchangeRates : %s => Тело ответа парсится в JSON объект без ошибок", tc.desc), func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -804,7 +782,7 @@ func postExchangeRatesBadRequest(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", fmt.Sprintf("POST /exchangeRates : %s => JSON объект содержит поле message", tc.desc), func(t *testing.T) {
+			c.Assert("response contains field message", fmt.Sprintf("POST /exchangeRates : %s => JSON объект содержит поле message", tc.desc), func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -880,36 +858,33 @@ func postExchangeRatesNotFound(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var (
-				resp  *http.Response
-				dumps *dumps
-			)
-			if err == nil {
-				resp, dumps, err = doRequest(t, http.MethodPost, "/exchangeRates", &tc.form)
-			}
-
-			var (
-				bodyBytes []byte
+				resp      *http.Response
+				c         = tests.NewChecker(t)
 				body      any
 				decodeErr error
 			)
 			if err == nil {
+				resp, c = tests.DoRequest(t, http.MethodPost, "/exchangeRates", &tc.form)
+			}
+			if err != nil {
+				c.SetErr(err)
+			}
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
-			c.assert("status code is 404", fmt.Sprintf("POST /exchangeRates : %s => HTTP статус код 404", tc.desc), func(t *testing.T) {
+			c.Assert("status code is 404", fmt.Sprintf("POST /exchangeRates : %s => HTTP статус код 404", tc.desc), func(t *testing.T) {
 				if resp.StatusCode != http.StatusNotFound {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusNotFound, resp.StatusCode)
 				}
 			})
-			c.assert("content type is json", fmt.Sprintf("POST /exchangeRates : %s => HTTP заголовок Content-Type начинается с application/json", tc.desc), func(t *testing.T) {
+			c.Assert("content type is json", fmt.Sprintf("POST /exchangeRates : %s => HTTP заголовок Content-Type начинается с application/json", tc.desc), func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -917,7 +892,7 @@ func postExchangeRatesNotFound(t *testing.T) {
 			})
 
 			error, isObject := body.(map[string]any)
-			c.assert("response is json", fmt.Sprintf("POST /exchangeRates : %s => Тело ответа парсится в JSON объект без ошибок", tc.desc), func(t *testing.T) {
+			c.Assert("response is json", fmt.Sprintf("POST /exchangeRates : %s => Тело ответа парсится в JSON объект без ошибок", tc.desc), func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -926,7 +901,7 @@ func postExchangeRatesNotFound(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", fmt.Sprintf("POST /exchangeRates : %s => JSON объект содержит поле message", tc.desc), func(t *testing.T) {
+			c.Assert("response contains field message", fmt.Sprintf("POST /exchangeRates : %s => JSON объект содержит поле message", tc.desc), func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -953,8 +928,15 @@ func patchExchangeRateSuccess(t *testing.T) {
 	if err != nil {
 		err = fmt.Errorf("Не удалось найти обменный курс для обновления: %w", err)
 	}
-
-	base, target, reqRate := "{base}", "{target}", 0.0
+	var (
+		base, target = "{base}", "{target}"
+		reqRate      = 0.0
+		resp         *http.Response
+		c            = tests.NewChecker(t)
+		bodyBytes    []byte
+		body         any
+		decodeErr    error
+	)
 	if err == nil {
 		base = reqExchangeRate.BaseCurrency.Code
 		target = reqExchangeRate.TargetCurrency.Code
@@ -964,48 +946,36 @@ func patchExchangeRateSuccess(t *testing.T) {
 		}
 	}
 	injectCodes := strings.NewReplacer("{base}", base, "{target}", target).Replace
-
-	form := url.Values{}
 	if err == nil {
-		form.Set("rate", strconv.FormatFloat(reqRate, 'f', 2, 64))
+		resp, c = tests.DoRequest(t, http.MethodPatch, injectCodes("/exchangeRate/{base}{target}"), &url.Values{
+			"rate": {strconv.FormatFloat(reqRate, 'f', 2, 64)},
+		})
 	}
-
-	var (
-		resp  *http.Response
-		dumps *dumps
-	)
-	if err == nil {
-		resp, dumps, err = doRequest(t, http.MethodPatch, injectCodes("/exchangeRate/{base}{target}"), &form)
+	if err != nil {
+		c.SetErr(err)
 	}
-
-	var (
-		bodyBytes []byte
-		body      any
-		decodeErr error
-	)
-	if err == nil {
+	if !c.HasErr() {
 		defer resp.Body.Close()
-		bodyBytes, err = io.ReadAll(resp.Body)
+		b, err := io.ReadAll(resp.Body)
+		bodyBytes = b
 		if err != nil {
-			err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+			c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 		} else {
 			decodeErr = json.Unmarshal(bodyBytes, &body)
 		}
 	}
 
-	c := &checker{t, dumps, err}
-
-	c.assert("status code is 200", injectCodes("PATCH /exchangeRate/{base}{target} => HTTP статус код 200"), func(t *testing.T) {
+	c.Assert("status code is 200", injectCodes("PATCH /exchangeRate/{base}{target} => HTTP статус код 200"), func(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("Ожидался статус код %d, получен %d", http.StatusOK, resp.StatusCode)
 		}
 	})
-	c.assert("no redirects", injectCodes("PATCH /exchangeRate/{base}{target} => HTTP статус код не в диапазоне 300-399 (редиректы)"), func(t *testing.T) {
+	c.Assert("no redirects", injectCodes("PATCH /exchangeRate/{base}{target} => HTTP статус код не в диапазоне 300-399 (редиректы)"), func(t *testing.T) {
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			t.Errorf("Неожиданный статус код редиректа %d", resp.StatusCode)
 		}
 	})
-	c.assert("content type is json", injectCodes("PATCH /exchangeRate/{base}{target} => HTTP заголовок Content-Type начинается с application/json"), func(t *testing.T) {
+	c.Assert("content type is json", injectCodes("PATCH /exchangeRate/{base}{target} => HTTP заголовок Content-Type начинается с application/json"), func(t *testing.T) {
 		contentType := resp.Header.Get("Content-Type")
 		if !strings.HasPrefix(contentType, "application/json") {
 			t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -1013,7 +983,7 @@ func patchExchangeRateSuccess(t *testing.T) {
 	})
 
 	exchangeRateObject, isObject := body.(map[string]any)
-	c.assert("response is json", injectCodes("PATCH /exchangeRate/{base}{target} => Тело ответа парсится в JSON объект без ошибок"), func(t *testing.T) {
+	c.Assert("response is json", injectCodes("PATCH /exchangeRate/{base}{target} => Тело ответа парсится в JSON объект без ошибок"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -1022,7 +992,7 @@ func patchExchangeRateSuccess(t *testing.T) {
 		}
 	})
 
-	c.assert("object fields are valid", injectCodes("PATCH /exchangeRate/{base}{target} => JSON Объект содержит id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
+	c.Assert("object fields are valid", injectCodes("PATCH /exchangeRate/{base}{target} => JSON Объект содержит id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -1037,7 +1007,7 @@ func patchExchangeRateSuccess(t *testing.T) {
 
 	var respExchangeRate ExchangeRate
 	var exchangeRateDecodeErr error
-	c.assert("response body matches expected schema", injectCodes("PATCH /exchangeRate/{base}{target} => JSON тело ответа соответствует схеме в ТЗ"), func(t *testing.T) {
+	c.Assert("response body matches expected schema", injectCodes("PATCH /exchangeRate/{base}{target} => JSON тело ответа соответствует схеме в ТЗ"), func(t *testing.T) {
 		decoder := json.NewDecoder(bytes.NewBuffer(bodyBytes))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&respExchangeRate); err != nil {
@@ -1046,7 +1016,7 @@ func patchExchangeRateSuccess(t *testing.T) {
 		}
 	})
 
-	c.assert("response echoes requested exchange rate", injectCodes("PATCH /exchangeRate/{base}{target} => JSON объект содержит ожидаемые id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
+	c.Assert("response echoes requested exchange rate", injectCodes("PATCH /exchangeRate/{base}{target} => JSON объект содержит ожидаемые id, baseCurrency, targetCurrency, rate поля"), func(t *testing.T) {
 		if decodeErr != nil {
 			t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 		}
@@ -1241,37 +1211,36 @@ func patchExchangeRateBadRequest(t *testing.T) {
 
 			injectCodes := strings.NewReplacer("{base}", tc.base, "{target}", tc.target).Replace
 
-			resp, dumps, err := doRequest(
+			resp, c := tests.DoRequest(
 				t,
 				http.MethodPatch,
 				injectCodes("/exchangeRate/{base}{target}"),
 				&tc.form,
 			)
 
-			var bodyBytes []byte
-			var body any
-			var decodeErr error
+			var (
+				body      any
+				decodeErr error
+			)
 
-			if err == nil {
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
 			descPrefix := fmt.Sprintf(injectCodes("PATCH /exchangeRate/{base}{target} : %s => "), tc.desc)
 
-			c.assert("status code is 400", descPrefix+"HTTP статус код 400", func(t *testing.T) {
+			c.Assert("status code is 400", descPrefix+"HTTP статус код 400", func(t *testing.T) {
 				if resp.StatusCode != http.StatusBadRequest {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusBadRequest, resp.StatusCode)
 				}
 			})
-			c.assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+			c.Assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -1279,7 +1248,7 @@ func patchExchangeRateBadRequest(t *testing.T) {
 			})
 
 			error, isObject := body.(map[string]any)
-			c.assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+			c.Assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -1288,7 +1257,7 @@ func patchExchangeRateBadRequest(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
+			c.Assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -1346,38 +1315,36 @@ func patchExchangeRateNotFound(t *testing.T) {
 			injectCodes := strings.NewReplacer("{base}", tc.base, "{target}", tc.target).Replace
 
 			var (
-				resp  *http.Response
-				dumps *dumps
-			)
-			if err == nil {
-				resp, dumps, err = doRequest(t, http.MethodPatch, injectCodes("/exchangeRate/{base}{target}"), &form)
-			}
-
-			var (
-				bodyBytes []byte
+				resp      *http.Response
+				c         = tests.NewChecker(t)
 				body      any
 				decodeErr error
 			)
 			if err == nil {
+				resp, c = tests.DoRequest(t, http.MethodPatch, injectCodes("/exchangeRate/{base}{target}"), &form)
+			}
+			if err != nil {
+				c.SetErr(err)
+			}
+
+			if !c.HasErr() {
 				defer resp.Body.Close()
-				bodyBytes, err = io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(resp.Body)
 				if err != nil {
-					err = fmt.Errorf("Не удалось прочитать тело ответа: %w", err)
+					c.SetErr(fmt.Errorf("Не удалось прочитать тело ответа: %w", err))
 				} else {
 					decodeErr = json.Unmarshal(bodyBytes, &body)
 				}
 			}
 
-			c := &checker{t, dumps, err}
-
 			descPrefix := fmt.Sprintf(injectCodes("PATCH /exchangeRate/{base}{target} : %s => "), tc.desc)
 
-			c.assert("status code is 404", descPrefix+"HTTP статус код 404", func(t *testing.T) {
+			c.Assert("status code is 404", descPrefix+"HTTP статус код 404", func(t *testing.T) {
 				if resp.StatusCode != http.StatusNotFound {
 					t.Errorf("Ожидался статус код %d, получен %d", http.StatusNotFound, resp.StatusCode)
 				}
 			})
-			c.assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
+			c.Assert("content type is json", descPrefix+"HTTP заголовок Content-Type начинается с application/json", func(t *testing.T) {
 				contentType := resp.Header.Get("Content-Type")
 				if !strings.HasPrefix(contentType, "application/json") {
 					t.Errorf("Ожидался заголовок Content-Type %q, получен %q", "application/json", contentType)
@@ -1385,7 +1352,7 @@ func patchExchangeRateNotFound(t *testing.T) {
 			})
 
 			error, isObject := body.(map[string]any)
-			c.assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
+			c.Assert("response is json", descPrefix+"Тело ответа парсится в JSON объект без ошибок", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
@@ -1394,7 +1361,7 @@ func patchExchangeRateNotFound(t *testing.T) {
 				}
 			})
 
-			c.assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
+			c.Assert("response contains field message", descPrefix+"JSON объект содержит поле message", func(t *testing.T) {
 				if decodeErr != nil {
 					t.Skipf("Тело ответа не является валидным JSON: %s", decodeErr)
 				}
