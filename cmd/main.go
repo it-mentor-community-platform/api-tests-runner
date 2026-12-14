@@ -37,6 +37,15 @@ func main() {
 	mux.HandleFunc("POST /api/api-tests-runner/tests", handler.Create)
 	mux.HandleFunc("GET /api/api-tests-runner/tests/{id}", handler.FindByID)
 	mux.HandleFunc("GET /api/api-tests-runner/tests", handler.List)
+	mux.HandleFunc("GET /api/api-tests-runner/v3/docs", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		if _, err := w.Write([]byte(docs.SwaggerInfo.ReadDoc())); err != nil {
+			logger.Error("Failed to encode Open API JSON Scheme", "error", err)
+			http.Error(w, "Internal server error", http.StatusInternalServerError)
+			return
+		}
+	})
 
 	logger.Info("Starting HTTP server", "address", Addr)
 
