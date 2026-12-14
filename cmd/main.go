@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/zhukovsd/roadmap-projects-api-test-runner/docs"
 	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/database"
 	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
 	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/middleware"
@@ -13,6 +14,13 @@ import (
 const Addr = ":8080"
 
 //go:generate go run ../total_counter.go
+
+// main bootstraps HTTP server.
+//
+//	@Title					Tests Runner API
+//	@Description				A REST service that accepts a deployment URL and a project name, runs a pre-compiled set of Go tests, and stores the progress and report in PostgreSQL
+//	@Version				1.0
+//	@Securitydefinitions.bearerauth		BearerAuth
 func main() {
 	connPool, err := database.ConnectionPool()
 	if err != nil {
