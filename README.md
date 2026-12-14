@@ -38,6 +38,18 @@ just get ${id из POST респонса}
 
 ## REST API
 
+OpenAPI схемы доступны в `/docs`
+
+Для генерации OpenAPI схем нужно установить CLI
+
+```sh
+go install github.com/swaggo/swag/v2/cmd/swag@latest
+```
+
+```sh
+just gen-docs
+```
+
 Авторизация `Authorization: Bearer <REST_API_KEY>`
 
 ### POST /api/tests
