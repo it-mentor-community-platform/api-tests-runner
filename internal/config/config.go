@@ -4,7 +4,7 @@ package config
 import (
 	"os"
 
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/logger"
 )
 
 type Config struct {

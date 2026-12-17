@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/docs"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/database"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/middleware"
-	testrun "github.com/zhukovsd/roadmap-projects-api-test-runner/internal/test_run"
+	"github.com/it-mentor-community-platform/api-tests-runner/docs"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/database"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/logger"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/middleware"
+	testrun "github.com/it-mentor-community-platform/api-tests-runner/internal/test_run"
 )
 
 const Addr = ":8080"
@@ -37,7 +37,7 @@ func main() {
 	mux.HandleFunc("POST /api/api-tests-runner/tests", handler.Create)
 	mux.HandleFunc("GET /api/api-tests-runner/tests/{id}", handler.FindByID)
 	mux.HandleFunc("GET /api/api-tests-runner/tests", handler.List)
-	mux.HandleFunc("GET /api/api-tests-runner/v3/docs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/api-tests-runner/v3/api-docs", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		if _, err := w.Write([]byte(docs.SwaggerInfo.ReadDoc())); err != nil {
