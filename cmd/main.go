@@ -37,7 +37,7 @@ func main() {
 	mux.HandleFunc("POST /api/api-tests-runner/tests", handler.Create)
 	mux.HandleFunc("GET /api/api-tests-runner/tests/{id}", handler.FindByID)
 	mux.HandleFunc("GET /api/api-tests-runner/tests", handler.List)
-	mux.HandleFunc("GET /api/api-tests-runner/v3/docs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/api-tests-runner/v3/api-docs", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		if _, err := w.Write([]byte(docs.SwaggerInfo.ReadDoc())); err != nil {

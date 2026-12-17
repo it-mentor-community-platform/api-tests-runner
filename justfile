@@ -20,7 +20,7 @@ skipped id:
     curl -X GET "http://localhost:8080/api/api-tests-runner/tests/{{id}}" -H "Authorization: $REST_API_KEY" | jq '.report[] | select(.status == "SKIPPED")'
 
 docs:
-    curl -X GET "http://localhost:8080/api/api-tests-runner/v3/docs" -H "Authorization: $REST_API_KEY" | jq
+    curl -X GET "http://localhost:8080/api/api-tests-runner/v3/api-docs" -H "Authorization: $REST_API_KEY" | jq
 
 gen-docs:
     swag init -g ./cmd/main.go --v3.1
