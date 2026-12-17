@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/docs"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/database"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/middleware"
-	testrun "github.com/zhukovsd/roadmap-projects-api-test-runner/internal/test_run"
+	"github.com/it-mentor-community-platform/api-tests-runner/docs"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/database"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/logger"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/middleware"
+	testrun "github.com/it-mentor-community-platform/api-tests-runner/internal/test_run"
 )
 
 const Addr = ":8080"

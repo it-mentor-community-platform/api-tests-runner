@@ -1,4 +1,4 @@
-module github.com/zhukovsd/roadmap-projects-api-test-runner
+module github.com/it-mentor-community-platform/api-tests-runner
 
 go 1.26.1
 

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/config"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/config"
 )
 
 func Auth(next http.Handler) http.Handler {
