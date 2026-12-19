@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/tests"
+	"github.com/it-mentor-community-platform/api-tests-runner/tests"
 )
 
 func getCurrencies(t *testing.T) {

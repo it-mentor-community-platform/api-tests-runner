@@ -3,7 +3,7 @@ package database
 import (
 	"fmt"
 
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/logger"
 
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"

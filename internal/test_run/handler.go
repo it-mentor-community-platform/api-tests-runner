@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/logger"
 )
 
 type Handler struct {
@@ -18,6 +18,17 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service}
 }
 
+// Create creates a new test run.
+//
+//	@Summary		Create test run
+//	@Description		Creates a new test run using the provided input.
+//	@Accept			json
+//	@Produce		json
+//	@Param			input		body		CreateInput	true	"Test run creation input"
+//	@Success		201		{object}	testrun.TestRun
+//	@Failure		400		{string}	string			"Bad request"
+//	@Failure		500		{string}	string			"Internal server error"
+//	@Router			/tests		[post]
 func (h *Handler) Create(resp http.ResponseWriter, req *http.Request) {
 	var input CreateInput
 
@@ -51,6 +62,17 @@ func (h *Handler) Create(resp http.ResponseWriter, req *http.Request) {
 	}
 }
 
+// FindByID retrieves a test run by its ID.
+//
+//	@Summary	Find test run by ID
+//	@Description 	Retrieves a test run using its UUID.
+//	@Produce     	json
+//	@Param       	id		path		string	true	"Test run ID (UUID)"
+//	@Success     	200		{object}	testrun.TestRun
+//	@Failure     	400		{string} 	string		"Bad request"
+//	@Failure     	404 		{string} 	string 		"Not found"
+//	@Failure     	500 		{string} 	string 		"Internal server error"
+//	@Router      	/tests/{id}	[get]
 func (h *Handler) FindByID(resp http.ResponseWriter, req *http.Request) {
 	reqID := req.PathValue("id")
 	id, err := uuid.Parse(reqID)
@@ -82,6 +104,23 @@ func (h *Handler) FindByID(resp http.ResponseWriter, req *http.Request) {
 	}
 }
 
+// List retrieves test runs matching the provided filters.
+//
+//	@Summary	List test runs
+//	@Description	Retrieves test runs with optional filtering.
+//	@Produce     	json
+//	@Param       	deployBaseUrl		query		string				false	"Deployment base URL"
+//	@Param       	telegramUsername	query		string				false	"Telegram username"
+//	@Param       	telegramUserId		query		int				false	"Telegram user ID"
+//	@Param       	githubUsername		query		string				false	"GitHub username"
+//	@Param       	githubRepository	query		string				false	"GitHub repository"
+//	@Param       	projectLanguage		query		string				false	"Project language"
+//	@Param       	projectName		query		testrun.TestRunProjectName	false	"Project name"
+//	@Param       	status			query		testrun.TestRunStatus		false	"Test run status"
+//	@Success     	200			{array}		testrun.TestRun
+//	@Failure     	400			{string}	string					"Bad request"
+//	@Failure     	500			{string}	string					"Internal server error"
+//	@Router      	/tests			[get]
 func (h *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	q := req.URL.Query()
 

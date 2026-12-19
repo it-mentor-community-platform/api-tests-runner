@@ -44,8 +44,8 @@ type TestRun struct {
 	CompletedAt      *int64             `db:"completed_at" json:"completed_at"`
 	Status           TestRunStatus      `db:"status" json:"status"`
 	Error            *string            `db:"error" json:"error"`
-	Report           *json.RawMessage   `db:"report" json:"report"`
-	Progress
+	Report           *json.RawMessage   `db:"report" json:"report" swaggertype:"object"`
+	Progress         `json:"progress"`
 }
 
 type TestResult struct {

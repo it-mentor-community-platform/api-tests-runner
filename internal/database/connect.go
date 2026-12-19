@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/config"
-	"github.com/zhukovsd/roadmap-projects-api-test-runner/internal/logger"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/config"
+	"github.com/it-mentor-community-platform/api-tests-runner/internal/logger"
 )
 
 func ConnectionPool() (*pgxpool.Pool, error) {
